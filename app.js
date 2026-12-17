@@ -3,11 +3,28 @@ const $=id=>document.getElementById(id), ui={};
 for(const id of ['reset','count','time','distance','saving','add','depot','loop','route-meta','stops','clear','optimize','status','map','fit','editor','editor-title','edit-form','close','search','matches','picked','edit-error','pin','save','pin-banner','pin-cancel'])ui[id]=$(id);
 const key='rutacero-linares-v1', uid=()=>crypto.randomUUID?.() || Date.now().toString(36)+Math.random().toString(36).slice(2);
 const point=(tuple,id)=>({id,name:tuple[0],lat:tuple[1],lon:tuple[2]});
-const original=()=>({depot:point(PORTALS.d,'depot'),stops:PORTALS.s.map(x=>point(x,uid())),loop:false});
+const sampleNames=[
+ ['Lucía Montalbán Ríos','Daniel Robles Vela','Nerea Salas Aguilera','Rubén Cazorla Ruiz','Alba Garrido Soria','Irene Roldán Lara','Javier Alcázar Mora','Paula Narváez Soler','Marcos León Aranda','Elena Baeza Marín','Adrián Segura León','Sara Espejo Rueda','Hugo Valdivia Prieto','Cristina Molina Rey','Álvaro Rivas Cruz','Marta Vera Campos','Diego Serrano Vidal','Noelia Peinado Alba','Carlos Cano Pardo','Ana Belén Prado Gil'],
+ ['Clara Funes Mata','Sergio Galera Díaz','Lola Pedraza Gil','Andrés Arjona Solís','Blanca Oliva Mora','Laura Luque Parra','David Quesada Valle','Inés Rubio Soto','Pablo Ledesma Sierra','Celia Pastor Nieto','Raúl Rosales Rico','Julia Perales Luna','Mateo Moya Rivas','Silvia Estepa Leal','Nicolás Perea Arias','María José Luengo Sanz','Jorge Bravo Pino','Violeta Mora Román','Miriam Torres Cano','Iván Romero Sáez']
+];
+const sampleAddresses2=['Calle Canalejas, 1','Calle Cervantes, 10','Calle Hernan Cortes, 1','Calle Bailen Bloques, 1','Calle Baños, 1','Calle Menendez Pelayo, 1','Calle Marques De Linares, 1','Calle Alfonso De Churruca, 1','Calle Martinez De Ubeda, 1','Calle Navas De Tolosa, 1','Calle Isabel La Catolica, 1','Calle Granada, 1','Calle Anton De Jaen, 1','Calle Viriato, 1','Calle Cid Campeador, 1','Calle Velazquez, 11','Calle Murillo, 1','Calle Velarde, 1','Calle Santiago, 14','Calle Lope De Vega, 1'];
+const units=[['2.º B','1.º A','Bajo A','3.º C','Casa','1.º B','4.º A','2.º A','Casa','3.º B','Bajo','2.º C','1.º D','3.º A','Casa','1.º A','2.º D','4.º B','Casa','Bajo B'],['1.º A','2.º B','Bajo A','3.º A','1.º C','2.º A','4.º B','Casa','1.º B','3.º A','2.º C','Casa','Bajo','2.º A','1.º D','3.º B','1.º A','2.º D','Bajo B','1.º B']];
+function sampleMeta(set,i){const n=String(i+1).padStart(2,'0');return {recipient:sampleNames[set][i],unit:units[set][i],phone:`6${set}0 00 XX ${n}`,parcel:`RC-LIN-${set+1}${n}`,demo:true};}
+function original(set=0){const tuples=set===0?PORTALS.s:sampleAddresses2.map(name=>PORTALS.a.find(p=>p[0]===name));return {depot:point(PORTALS.d,'depot'),stops:tuples.map((p,i)=>({...point(p,uid()),...sampleMeta(set,i)})),loop:false};}
+const proofKey='rutacero-linares-albaranes-v2', proofDate=new Intl.DateTimeFormat('es-ES',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Europe/Madrid',hourCycle:'h23'});
+const clean=(v,len=90)=>typeof v==='string'?v.trim().slice(0,len):'';
+const complete=p=>Boolean(clean(p.recipient)&&clean(p.unit)&&clean(p.parcel)&&phoneOkay(p.phone,p.demo));
+function phoneOkay(s,demo=false){s=clean(s,28);return demo&&/^6[01]0 00 XX \d{2}$/.test(s)||/^\+?[\d ()-]+$/.test(s)&&/^\d{7,15}$/.test(s.replace(/\D/g,''));}
+function address(p){return `${p.name}${p.unit?' · '+p.unit:''}, Linares (Jaén)`;}
+let proofs=[],readProofsError=false;
+function loadProofs(){try{const raw=JSON.parse(localStorage.getItem(proofKey)||'[]');if(!Array.isArray(raw))throw Error();proofs=raw.filter(p=>p&&typeof p.id==='string'&&typeof p.name==='string'&&typeof p.parcel==='string'&&Number.isFinite(Date.parse(p.at))&&typeof p.image==='string'&&p.image.length<=150000&&/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(p.image));readProofsError=raw.length!==proofs.length;}catch{readProofsError=true;}}
+loadProofs();
+const getProof=id=>proofs.find(p=>p.id===id);
+let restoreFocusId=null;
 const coords=x=>[x.lat,x.lon];
 const valid=x=>x&&typeof x.id==='string'&&typeof x.name==='string'&&Number.isFinite(x.lat)&&Number.isFinite(x.lon)&&x.lat>38.068&&x.lat<38.117&&x.lon>-3.665&&x.lon<-3.601;
-let data=original(), result=null, selected=null, working=false, msg='', problem=false, editTarget=null, choice=null, pinning=false, ticket=0, storeError=false, resetPending=false;
-try{const o=JSON.parse(localStorage.getItem(key)||'null');if(o&&valid(o.depot)&&Array.isArray(o.stops)&&o.stops.length<=40&&o.stops.every(valid)&&typeof o.loop==='boolean')data=o;}catch{storeError=true;}
+let data=original(), result=null, selected=null, working=false, msg='', problem=false, editTarget=null, choice=null, pinning=false, ticket=0, storeError=false;
+try{const o=JSON.parse(localStorage.getItem(key)||'null');if(o&&valid(o.depot)&&Array.isArray(o.stops)&&o.stops.length<=40&&o.stops.every(valid)&&typeof o.loop==='boolean'){data=o;if(o.stops.length===PORTALS.s.length&&o.stops.every((p,i)=>!p.recipient&&!p.parcel&&p.name===PORTALS.s[i][0]&&p.lat===PORTALS.s[i][1]&&p.lon===PORTALS.s[i][2]))data.stops=o.stops.map((p,i)=>({...p,...sampleMeta(0,i)}));}}catch{storeError=true;}
 const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const streetType=/^(calle|avenida|av|plaza|paseo|travesia|pasaje|carretera|camino|glorieta|ronda) /;
 const addr=PORTALS.a.map(x=>[x,normalize(x[0]),normalize(x[0]).replace(streetType,'')]);
@@ -66,15 +83,21 @@ function draw(){routeLayer.clearLayers();markers.clearLayers();markerMap.clear()
  }}
  order.forEach((i,j)=>{const p=all[i], label=i===0?'S':result?String(j):'·';const html=node('div','map-pin '+(i===0?'start':result?'':'wait'),label);
   const size=matchMedia('(max-width:700px)').matches?27:32;const marker=L.marker(coords(p),{title:p.name,alt:p.name,riseOnHover:true,zIndexOffset:i===0?300:0,icon:L.divIcon({html,iconSize:[size,size],iconAnchor:[size/2,size/2],popupAnchor:[0,-15]})}).addTo(markers);marker.portalCoords=coords(p);
-  const box=node('div','map-popup');box.append(node('small','',i===0?'SALIDA':result?'PARADA '+j:'PARADA SIN ORDENAR'),node('br'),node('strong','',p.name));const leg=result?.legs.find(x=>x.to===i&&i!==0);if(leg)box.append(node('br'),makeNav(leg,'Navegar este tramo',false));marker.bindPopup(box);marker.on('click',()=>{if(pinning){markPin(coords(p));return;}select(p.id,false);});markerMap.set(p.id,marker);
+  const box=node('div','map-popup');box.append(node('small','',i===0?'SALIDA':result?'PARADA '+j:'PARADA SIN ORDENAR'),node('br'),node('strong','',p.name));const leg=result?.legs.find(x=>x.to===i&&i!==0);if(leg)box.append(node('br'),makeNav(leg,'Navegar este tramo',false));if(i!==0){const actions=node('div','popup-actions');actions.append(deliveryButton(p));box.append(actions);}marker.bindPopup(box);marker.on('click',()=>{if(pinning){markPin(coords(p));return;}select(p.id,false);});markerMap.set(p.id,marker);
  });reposition();if(selected)select(selected,false);
 }
+function deliveryButton(p){const signed=getProof(p.id), missing=!signed&&!complete(p);const b=node('button','btn action-sign'+(signed?' signed':missing?' missing':''),signed?'✓ Ver albarán':missing?'Completar datos':'Firmar albarán');b.type='button';b.addEventListener('click',()=>signed?openProof(signed,true):missing?openEditor(p.id,true):openProof(p,false));return b;}
 function row(p,j,leg,back=false){const li=node('li',back?'return-row':'stop-row');li.dataset.id=back?'return':p.id;
- const label=node('div','label'), title=node('button','place',back?'Volver al punto de salida':p.name);title.type='button';title.addEventListener('click',()=>select(p.id)); const desc=back?p.name:leg?timeFormat(leg.sec)+' · '+number.format(leg.m/1000)+' km desde la anterior':'Linares, Jaén';label.append(title,node('small','sub',desc));li.append(node('span','dot '+(back?'start':'stop'),back?'S':result?j:'·'),label);
- const controls=node('div','row-controls');if(!back){controls.append(iconBtn('edit','Editar '+p.name,()=>openEditor(p.id)),iconBtn('delete','Borrar '+p.name,()=>{data.stops=data.stops.filter(o=>o.id!==p.id);changed('Parada borrada. Calcula de nuevo para actualizar la ruta.');}));}if(leg)controls.append(makeNav(leg,'Navegar a '+p.name,true));li.append(controls);return li;
+ const label=node('div','label'), title=node('button','place',back?'Volver al punto de salida':p.name);title.type='button';title.addEventListener('click',()=>select(p.id));
+ label.append(title,node('small','sub',back?p.name:`${p.unit?p.unit+' · ':''}Linares, Jaén`));
+ if(!back&&p.recipient){const info=node('span','contact',p.recipient);if(p.phone){info.append(' · ');if(p.demo&&p.phone.includes('XX')){const demo=node('span','',p.phone);demo.title='Teléfono de ejemplo enmascarado';info.append(demo);}else if(phoneOkay(p.phone)){const call=node('a','',p.phone);call.href='tel:'+p.phone.replace(/[^+\d]/g,'');call.setAttribute('aria-label','Llamar a '+p.recipient+' al '+p.phone);info.append(call);}else info.append(node('span','',p.phone));}label.append(info);}
+ if(leg&&!back)label.append(node('small','sub',timeFormat(leg.sec)+' · '+number.format(leg.m/1000)+' km desde la anterior'));
+ li.append(node('span','dot '+(back?'start':'stop'),back?'S':result?j:'·'),label);
+ const controls=node('div','row-controls');if(!back){if(!getProof(p.id))controls.append(iconBtn('edit','Editar '+p.name,()=>openEditor(p.id)));controls.append(iconBtn('delete','Quitar de la ruta: '+p.name,()=>{data.stops=data.stops.filter(o=>o.id!==p.id);changed('Parada quitada de la ruta. Los albaranes firmados se conservan.');}));}if(leg)controls.append(makeNav(leg,'Navegar a '+p.name,true));li.append(controls);
+ if(!back){const actions=node('div','row-actions');actions.append(deliveryButton(p));if(p.parcel)actions.append(node('span','parcel',p.parcel));li.append(actions);}return li;
 }
 function render(){const all=routes(), order=result?.order??all.map((_,i)=>i);
- ui.count.textContent=data.stops.length; ui.time.textContent=result?timeFormat(result.seconds):'···';ui.distance.textContent=result?number.format(result.meters/1000)+' km':'···';ui.saving.textContent=result?timeFormat(Math.max(0,result.baseline-result.seconds)):'···';
+ $('history-count').textContent=proofs.length;ui.count.textContent=data.stops.length; ui.time.textContent=result?timeFormat(result.seconds):'···';ui.distance.textContent=result?number.format(result.meters/1000)+' km':'···';ui.saving.textContent=result?timeFormat(Math.max(0,result.baseline-result.seconds)):'···';
  ui['route-meta'].textContent=result?(result.exact?'ORDEN ÓPTIMO PARA LOS TIEMPOS ESTIMADOS':'ORDEN SUGERIDO · MÁS DE 20 PARADAS'):'ORDEN DE ENTRADA';
  ui.optimize.classList.toggle('working',working);ui.optimize.setAttribute('aria-busy',working);ui.optimize.disabled=working||!data.stops.length;
  ui.add.disabled=data.stops.length>=40;ui.clear.disabled=!data.stops.length;
@@ -97,19 +120,30 @@ function suggest(){clearChoice();ui.matches.replaceChildren();ui['edit-error'].t
  ranking.sort((a,b)=>b[1]-a[1]);for(const [p] of ranking.slice(0,8)){const b=node('button','',p[0]+' · Linares');b.type='button';b.addEventListener('click',()=>setChoice(p,'catalog'));ui.matches.append(b);}
  if(!ranking.length)ui['edit-error'].textContent='No encontramos esa dirección en el catálogo local. Puedes marcarla en el mapa.';
 }
-function openEditor(id){if(!id&&data.stops.length>=40)return;editTarget=id;const p=id==='depot'?data.depot:data.stops.find(x=>x.id===id);ui['editor-title'].textContent=id==='depot'?'Editar punto de salida':id?'Editar dirección':'Añadir dirección';ui.search.value='';clearChoice();ui.matches.replaceChildren();ui['edit-error'].textContent='';if(p)setChoice([p.name,p.lat,p.lon],'catalog');ui.editor.showModal();ui.search.focus();ui.search.select();}
+const fields={recipient:$('recipient'),unit:$('unit'),phone:$('phone'),parcel:$('parcel')};
+function nextParcel(){return 'RC-'+uid().replace(/-/g,'').slice(0,10).toUpperCase();}
+function openEditor(id,deliveryFirst=false){if(!id&&data.stops.length>=40)return;editTarget=id;const p=id==='depot'?data.depot:data.stops.find(x=>x.id===id);if(p&&getProof(p.id))return;ui['editor-title'].textContent=id==='depot'?'Editar punto de salida':id?'Editar entrega':'Añadir entrega';ui.search.value='';clearChoice();ui.matches.replaceChildren();ui['edit-error'].textContent='';if(p)setChoice([p.name,p.lat,p.lon],'catalog');$('delivery-fields').hidden=id==='depot';$('delivery-fields').disabled=id==='depot';for(const [k,input] of Object.entries(fields))input.value=p?.[k]||'';if(id!=='depot'&&!fields.parcel.value)fields.parcel.value=nextParcel();ui.editor.showModal();if(deliveryFirst)fields.recipient.focus();else{ui.search.focus();ui.search.select();}}
 function markPin(coord){if(!pinning)return;unpin();const label=ui.search.value.trim()||'Punto '+coord.map(n=>n.toFixed(5)).join(', ');setChoice([label,...coord],'pin');ui.editor.showModal();ui.save.focus();}
 function unpin(){pinning=false;ui['pin-banner'].hidden=true;ui.map.closest('.map-panel').classList.remove('pinning');}
 ui.pin.addEventListener('click',()=>{pinning=true;ui.editor.close();ui['pin-banner'].hidden=false;ui.map.closest('.map-panel').classList.add('pinning');ui.map.scrollIntoView({block:'center'});});
 ui['pin-cancel'].addEventListener('click',()=>{unpin();ui.editor.showModal();ui.search.focus();});
 map.on('click',e=>markPin([e.latlng.lat,e.latlng.lng]));
-ui['edit-form'].addEventListener('submit',e=>{e.preventDefault();if(!choice){ui['edit-error'].textContent='Elige una dirección de la lista o marca el punto en el mapa.';return;}const {kind,...p}=choice;if(!valid(p)){ui['edit-error'].textContent='Ese punto queda fuera de la cobertura de la demo. Elige una dirección de Linares.';return;}if(data.stops.some(x=>x.id!==editTarget&&same(x,p))){ui['edit-error'].textContent='Ya hay una parada en esa ubicación.';return;}if(editTarget==='depot')data.depot=p;else if(editTarget)data.stops=data.stops.map(x=>x.id===editTarget?p:x);else if(data.stops.length<40)data.stops.push(p);ui.editor.close();changed('Dirección guardada. Calcula de nuevo para actualizar la ruta.');fitRoute();});
+ui['edit-form'].addEventListener('submit',e=>{e.preventDefault();const error=ui['edit-error'];if(!choice){error.textContent='Elige una dirección de la lista o marca el punto en el mapa.';return;}const {kind,...p}=choice;if(!valid(p)){error.textContent='Ese punto queda fuera de la cobertura de la demo. Elige una dirección de Linares.';return;}
+ if(editTarget==='depot'){if(data.stops.some(x=>same(x,p))){error.textContent='Ya hay una entrega en este punto de salida.';return;}data.depot=p;}
+ else{const previous=data.stops.find(x=>x.id===editTarget);const meta={recipient:clean(fields.recipient.value),unit:clean(fields.unit.value,60),phone:clean(fields.phone.value,28),parcel:clean(fields.parcel.value,50),demo:previous?.demo===true};
+  if(!meta.recipient||!meta.unit||!meta.parcel){error.textContent='Completa nombre, piso/puerta y número de paquete.';return;}
+  if(!phoneOkay(meta.phone,meta.demo)){error.textContent='Introduce un teléfono válido, con o sin prefijo internacional.';fields.phone.focus();return;}
+  if(data.stops.some(x=>x.id!==editTarget&&x.parcel?.toLowerCase()===meta.parcel.toLowerCase())){error.textContent='Ya hay otra entrega con ese número de paquete en la ruta.';fields.parcel.focus();return;}
+  if(editTarget){if(getProof(editTarget)){error.textContent='Esta entrega ya está firmada.';return;}data.stops=data.stops.map(x=>x.id===editTarget?{...p,...meta}:x);}else if(data.stops.length<40)data.stops.push({...p,...meta});
+ }ui.editor.close();changed(editTarget==='depot'?'Punto de salida guardado.':'Entrega guardada. Calcula de nuevo para actualizar la ruta.');fitRoute();});
 ui.search.addEventListener('input',suggest);ui.close.addEventListener('click',()=>ui.editor.close()); ui.add.addEventListener('click',()=>openEditor(null));
 ui.loop.addEventListener('change',()=>{data.loop=ui.loop.checked;changed('Opción de regreso actualizada. Calcula de nuevo para actualizar la ruta.');});
-ui.reset.addEventListener('click',()=>{if(!resetPending){resetPending=true;ui.reset.textContent='Confirmar ejemplo';setTimeout(()=>{resetPending=false;ui.reset.textContent='↺  Cargar ejemplo';},4000);return;}resetPending=false;ui.reset.textContent='↺  Cargar ejemplo';data=original();changed('Ejemplo cargado.');calculate();});
-ui.clear.addEventListener('click',()=>{data.stops=[];ui.clear.closest('details').open=false;changed('Se han borrado todas las paradas.');fitRoute();});
+const samples=$('sample-editor');
+ui.reset.addEventListener('click',()=>samples.showModal());$('sample-close').addEventListener('click',()=>samples.close());
+function loadSample(i){samples.close();data=original(i);changed(`Ruta ${i===0?'01':'02'} cargada con 20 entregas ficticias.`);calculate();}
+$('sample-one').addEventListener('click',()=>loadSample(0));$('sample-two').addEventListener('click',()=>loadSample(1));
+ui.clear.addEventListener('click',()=>{data.stops=[];ui.clear.closest('details').open=false;changed('Se han borrado todas las paradas. Los albaranes firmados se conservan.');fitRoute();});
 ui.optimize.addEventListener('click',calculate);ui.fit.addEventListener('click',fitRoute);
-render();if(data.stops.length)calculate();else{msg='Añade una dirección para calcular la ruta.';render();fitRoute();}
 const byAddr=new Map();
 for(const [p,long,short] of addr)for(const k of new Set([long,short])){if(!byAddr.has(k))byAddr.set(k,[]);byAddr.get(k).push(p);}
 const importing=$('import-editor'), fileInput=$('import-file'), reportImport=$('import-status'), importReview=$('import-review'), importApply=$('import-apply');
@@ -137,21 +171,59 @@ fileInput.addEventListener('change',async()=>{const f=fileInput.files[0], t=++im
       offset+=46+view.getUint16(offset+28,true)+view.getUint16(offset+30,true)+view.getUint16(offset+32,true);
     }
   }
-  const wb=XLSX.read(bytes,{type:'array',sheets:0,sheetRows:102,cellHTML:false,cellFormula:false,raw:true});
+  let payload=bytes, type='array';
+  if(/\.csv$/i.test(f.name)){type='string';try{payload=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{payload=new TextDecoder('windows-1252').decode(bytes);}}
+  const wb=XLSX.read(payload,{type,sheets:0,sheetRows:102,cellHTML:false,cellFormula:false,raw:true});
   const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',raw:false,blankrows:false});
   if(!rows.length)throw Error('El archivo no tiene direcciones.');
   const head=rows[0].map(x=>normalize(String(x))), single=head.findIndex(x=>x==='direccion'||x==='direccion completa'||x==='address'), street=head.findIndex(x=>x==='calle'||x==='via'), num=head.findIndex(x=>['numero','portal','num','n'].includes(x));
   if(single<0&&(street<0||num<0))throw Error('La primera fila debe tener «Dirección» o las columnas «Calle» y «Número».');
+  const columns={recipient:head.findIndex(x=>['destinatario','nombre','receptor','nombre del destinatario'].includes(x)),unit:head.findIndex(x=>['piso puerta','piso','unidad'].includes(x)),door:head.findIndex(x=>x==='puerta'),phone:head.findIndex(x=>['telefono','telefono de contacto','movil'].includes(x)),parcel:head.findIndex(x=>['paquete','numero de paquete','numero paquete','referencia','envio'].includes(x))};
   const incoming=rows.slice(1);if(incoming.length>100)throw Error('Importa hasta 100 filas por archivo; el plan admite 40 paradas.');
-  let noMatch=0,dups=0,overflow=0;const pending=[];
+  let noMatch=0,dups=0,overflow=0,partial=0;const pending=[];
   for(const row of incoming){const name=String(single>=0?row[single]??'':(row[street]??'')+' '+(row[num]??'')).trim();if(!name)continue;
     const k=normalize(name).replace(/\s+(?:23700\s+)?linares(?:\s+jaen)?$/,'').replace(/^av /,'avenida ');
     const hits=byAddr.get(k)||[];
     let label='';if(hits.length!==1){noMatch++;label='Sin coincidencia exacta';}
-    else{const p=point(hits[0],uid());if([...data.stops,...pending].some(x=>same(x,p))){dups++;label='Duplicada';}else if(data.stops.length+pending.length>=40){overflow++;label='Fuera del límite de 40';}else pending.push(p);}
+    else{const cell=(col,max)=>clean(String(row[col]??''),max);const unit=[cell(columns.unit,60),cell(columns.door,30)].filter(Boolean).join(' ').slice(0,60);const supplied=cell(columns.parcel,50);const p={...point(hits[0],uid()),recipient:cell(columns.recipient,90),unit,phone:cell(columns.phone,28),parcel:supplied||nextParcel()};if([...data.stops,...pending].some(x=>x.parcel?.toLowerCase()===p.parcel.toLowerCase()||!supplied&&same(x,p)&&clean(x.unit,60).toLowerCase()===p.unit.toLowerCase())){dups++;label='Duplicada';}else if(data.stops.length+pending.length>=40){overflow++;label='Fuera del límite de 40';}else{pending.push(p);if(!complete(p))partial++;}}
     if(label)importReview.append(node('li','',label+': '+name.slice(0,130)));
   }
-  queued=pending;importApply.disabled=!pending.length;reportImport.textContent=`${pending.length} listas para añadir · ${noMatch} sin coincidencia exacta · ${dups} duplicadas${overflow?' · '+overflow+' fuera del límite':''}.`;
+  queued=pending;importApply.disabled=!pending.length;reportImport.textContent=`${pending.length} listas para añadir · ${noMatch} sin coincidencia exacta · ${dups} duplicadas${overflow?' · '+overflow+' fuera del límite':''}${partial?' · '+partial+' pendientes de completar antes de firmar':''}.`;
  }catch(e){if(t===importTicket)reportImport.textContent=e?.message||'No se pudo abrir el archivo.';}
 });
 importApply.addEventListener('click',()=>{const n=queued.length;if(!n||data.stops.length+n>40)return;data.stops.push(...queued);importing.close();changed(n+' direcciones añadidas. Calcula de nuevo para actualizar la ruta.');fitRoute();});
+
+const proofDialog=$('proof-editor'), historyDialog=$('history-editor'), canvas=$('signature'), ink=canvas.getContext('2d');
+let currentProof=null, activePointer=null, lastPoint=null, origin=null, hasStroke=false, hasInk=false, fromHistory=false;
+function addDetail(label,value,wide=false){const item=node('div',wide?'wide':'');item.append(node('dt','',label),node('dd','',value));$('proof-details').append(item);}
+function proofScreen(p,signed){
+ currentProof=p;$('proof-title').textContent=signed?'Albarán firmado':'Firmar albarán';$('proof-state').textContent=signed?'✓ ENTREGA REGISTRADA':'PENDIENTE DE FIRMA';$('proof-state').classList.toggle('done',signed);
+ $('proof-details').replaceChildren();addDetail('Número de paquete',p.parcel);addDetail('Destinatario',p.recipient);addDetail('Dirección de entrega',address(p),true);addDetail('Teléfono de contacto',p.phone+(p.demo&&p.phone.includes('XX')?' (demo)':''));
+ if(signed)addDetail('Fecha y hora · peninsular',proofDate.format(new Date(p.at)));
+ $('signature-editor').hidden=signed;$('signature-receipt').hidden=!signed;
+ if(signed)$('signed-image').src=p.image;else{$('signed-image').removeAttribute('src');erase();}
+}
+function openProof(p,signed,fromList=false){fromHistory=fromList;restoreFocusId=fromList?null:p.id;proofScreen(p,signed);proofDialog.showModal();}
+function buttons(){ $('signature-clear').disabled=!hasInk;$('proof-save').disabled=!hasStroke||activePointer!==null; }
+function erase(){if(ink)ink.clearRect(0,0,canvas.width,canvas.height);activePointer=null;lastPoint=null;origin=null;hasStroke=false;hasInk=false;buttons();$('proof-error').textContent='';}
+function position(e){const r=canvas.getBoundingClientRect();return [Math.max(0,Math.min(canvas.width,(e.clientX-r.left-canvas.clientLeft)/canvas.clientWidth*canvas.width)),Math.max(0,Math.min(canvas.height,(e.clientY-r.top-canvas.clientTop)/canvas.clientHeight*canvas.height))];}
+canvas.addEventListener('pointerdown',e=>{if(!ink||activePointer!==null||e.button!==0)return;e.preventDefault();canvas.setPointerCapture(e.pointerId);activePointer=e.pointerId;lastPoint=origin=position(e);buttons();});
+canvas.addEventListener('pointermove',e=>{if(!ink||e.pointerId!==activePointer)return;const p=position(e);if(p[0]===lastPoint[0]&&p[1]===lastPoint[1])return;
+ ink.strokeStyle='#163c2f';ink.lineWidth=6;ink.lineJoin=ink.lineCap='round';ink.beginPath();ink.moveTo(...lastPoint);ink.lineTo(...p);ink.stroke();lastPoint=p;hasInk=true;if(Math.hypot(p[0]-origin[0],p[1]-origin[1])>=14)hasStroke=true;buttons();});
+function endStroke(e){if(e.pointerId!==activePointer)return;activePointer=null;lastPoint=origin=null;buttons();}
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,endStroke);
+$('signature-clear').addEventListener('click',erase);
+$('proof-save').addEventListener('click',()=>{const p=currentProof;if(!p||!hasStroke||activePointer!==null||!complete(p))return;loadProofs();if(readProofsError){$('proof-error').textContent='No se pudo leer el historial. No se ha guardado el albarán.';return;}
+ const existing=getProof(p.id);if(existing){proofScreen(existing,true);render();return;}
+ try{const image=canvas.toDataURL('image/png');if(image.length>150000)throw Error();const signed={id:p.id,name:p.name,unit:p.unit,recipient:p.recipient,phone:p.phone,parcel:p.parcel,demo:p.demo===true,at:new Date().toISOString(),image};
+  const next=[signed,...proofs];localStorage.setItem(proofKey,JSON.stringify(next));proofs=next;proofScreen(signed,true);msg='Entrega registrada: '+signed.parcel+'.';problem=false;render();$('proof-close').focus();
+ }catch{$('proof-error').textContent='No se pudo guardar el albarán en este navegador. No se ha registrado la entrega.';}
+});
+$('proof-close').addEventListener('click',()=>proofDialog.close());
+proofDialog.addEventListener('close',()=>{if(proofDialog.open)return;currentProof=null;erase();const returnList=fromHistory, focus=restoreFocusId;fromHistory=false;restoreFocusId=null;if(returnList)openHistory();else if(focus)[...ui.stops.children].find(li=>li.dataset.id===focus)?.querySelector('.action-sign')?.focus({preventScroll:true});});
+$('proof-print').addEventListener('click',()=>{document.body.classList.add('print-proof');try{window.print();}finally{document.body.classList.remove('print-proof');}});
+function renderHistory(){const list=$('history-list');list.replaceChildren();if(readProofsError)list.append(node('li','unavailable','Parte del historial no se pudo leer en este navegador.'));if(!proofs.length&&!readProofsError)list.append(node('li','unavailable','Aún no hay albaranes firmados. Abre una entrega para registrar el primero.'));for(const p of proofs){const li=node('li'), btn=node('button','');btn.type='button';btn.append(node('strong','',p.parcel+' · '+p.recipient),node('small','',proofDate.format(new Date(p.at))),node('small','',address(p)));btn.addEventListener('click',()=>{historyDialog.close();openProof(p,true,true);});li.append(btn);list.append(li);}}
+function openHistory(){renderHistory();historyDialog.showModal();}
+$('history').addEventListener('click',openHistory);$('history-close').addEventListener('click',()=>historyDialog.close());
+window.addEventListener('storage',e=>{if(e.key===proofKey||e.key===null){loadProofs();render();if(historyDialog.open)renderHistory();}});
+render();if(data.stops.length)calculate();else{msg='Añade una dirección para calcular la ruta.';render();fitRoute();}

@@ -17,3 +17,8 @@ Usa la red viaria de OpenStreetMap en un recorte de Linares, con sentidos único
 Desde esta carpeta, ejecuta `python3 -m http.server 8080` y abre `http://localhost:8080`. No se necesita compilar ni instalar dependencias de la aplicación.
 
 Importación opcional y local de archivos XLSX o CSV mediante SheetJS CE 0.20.3, licencia Apache 2.0 (véase `SHEETJS-LICENSE.txt`). Se admite una hoja con la primera fila «Dirección» o las columnas «Calle» y «Número».
+## Entregas y albaranes
+
+Dos ejemplos ofrecen 20 entregas distintas cada uno en Linares. Cada registro de ejemplo muestra persona destinataria, portal, piso/puerta, teléfono enmascarado y número de paquete. Los portales proceden del callejero; los nombres, pisos y referencias de la demo son ficticios. En paradas nuevas, añade los datos de entrega o impórtalos con las columnas opcionales «Destinatario», «Piso/Puerta», «Teléfono» y «Paquete». Si falta algún dato, complétalo antes de firmar.
+
+En el destino, pulsa **Firmar albarán**, traza la firma con el dedo o el ratón y pulsa **Guardar albarán**. Se guarda una copia de los datos de la entrega con la firma, la número de paquete y el día y la hora del dispositivo (mostrados en horario peninsular). En **Albaranes** puedes volver a abrirlos e imprimirlos o guardarlos como PDF desde la ventana de impresión. Se conservan al cambiar de ruta, solo en el navegador que los guardó. No hay sincronización, copia en la nube ni garantía contra cambios en el reloj del dispositivo; si borras sus datos de navegación, se pierden. Usa datos ficticios para probar la demo.
