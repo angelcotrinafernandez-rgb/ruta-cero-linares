@@ -140,3 +140,5 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}@media(max-width:370px)
 .proof-photo-receipt{margin:11px 0;padding-top:9px;border-top:1px solid #e2ebe0}
 #proof-photo-signed{break-inside:avoid}
 @media(max-width:720px){.central-actions{width:100%}.central-actions .btn{flex:1;white-space:normal}.central-driver-map{height:280px}.central-summary{overflow-x:auto}.central-summary-table{min-width:480px}.central-incident-item{grid-template-columns:1fr}.central-incident-item small{grid-column:auto}.proof-photo-head label{min-height:44px}}
+
+@media(max-width:520px){#central-driver-map .leaflet-marker-icon[title="Irene Roldán"] .central-driver-name{--label-x:20px!important;--label-y:38px!important}}
