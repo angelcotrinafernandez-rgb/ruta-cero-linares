@@ -15,10 +15,10 @@ function createCopilot({getRoute,getReturn,getLegSeconds,saveRoute,getProof,comp
  };
  const noVoice='No hay voz local en español disponible. Puedes seguir las indicaciones en pantalla o instalar una en los ajustes del dispositivo y volver a pulsar Repetir indicación.';
  const speechError='La voz no se pudo reproducir. Revisa los ajustes de voz del dispositivo o sigue la indicación en pantalla.';
- const readRun=()=>{
+ const readRun=(key=routeKey,length=route.length)=>{
   try{
    const saved=JSON.parse(sessionStorage.getItem(posKey));
-   if(saved?.route===routeKey&&Number.isInteger(saved.index)&&saved.index>=0&&saved.index<=route.length&&Number.isFinite(saved.departure)&&Number.isInteger(saved.service)&&saved.service>=0&&saved.service<=30&&Array.isArray(saved.arrivals))return saved;
+   if(saved?.route===key&&Number.isInteger(saved.index)&&saved.index>=0&&saved.index<=length&&Number.isFinite(saved.departure)&&Number.isInteger(saved.service)&&saved.service>=0&&saved.service<=30&&Array.isArray(saved.arrivals))return saved;
   }catch{/* No hay un recorrido guardado. */}
   return null;
  };
@@ -79,6 +79,10 @@ function createCopilot({getRoute,getReturn,getLegSeconds,saveRoute,getProof,comp
   el('state').dataset.state=signed?'signed':missing?'missing':'pending';
   el('progress').max=route.length;el('progress').value=index+1;
   el('address').textContent=p.name;el('unit').textContent=[p.unit,'Linares, Jaén'].filter(Boolean).join(' · ');
+  // Usa el punto del portal o el pin manual. Maps puede tomar la ubicación actual como origen.
+  const directions=new URL('https://www.google.com/maps/dir/');
+  directions.search=new URLSearchParams({api:'1',destination:`${p.lat},${p.lon}`,travelmode:'driving',dir_action:'navigate'});
+  el('maps').href=directions.href;
   el('recipient').textContent=p.recipient||'Sin indicar';el('parcel').textContent=p.parcel||'Sin indicar';
   arrival.textContent=signed?'He llegado · Ver albarán':missing?'He llegado · Completar datos':'He llegado · Firmar albarán';
   el('next').replaceChildren(index+1<route.length?'Siguiente →':'Ver resumen →');
@@ -113,7 +117,16 @@ function createCopilot({getRoute,getReturn,getLegSeconds,saveRoute,getProof,comp
  el('next').addEventListener('click',()=>{if(index<route.length)go(index+1);});
  el('prev').addEventListener('click',()=>{if(index>0)go(index-1);});
  el('review').addEventListener('click',()=>{const i=route.findIndex(p=>!getProof(p.id));if(i!==-1){go(i);arrival.focus();}});
- document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSpeech();});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSpeech();else if(panel.open)schedule();});
  if(supported)voice(); // Carga el catálogo de voces antes del primer gesto.
- return {sync,reset};
+ function snapshot(){
+  const points=getRoute(), saved=readRun(JSON.stringify(points.map(p=>p.id)),points.length);
+  const proofs=points.map(p=>getProof(p.id));
+  const signed=proofs.filter(Boolean).length, total=points.length;
+  const index=saved?.index??-1, place=points[index]?.name;
+  const at=Math.max(0,...(saved?.arrivals??[]).filter(Number.isFinite),...proofs.filter(Boolean).map(p=>Date.parse(p.at)));
+  const status=!total?'unplanned':index<0?'pending':index>=total?(signed===total?'done':'review'):proofs[index]?'signed':Number.isFinite(saved.arrivals[index])?'arrived':'driving';
+  return {index,place,at,status,signed,total};
+ }
+ return {sync,reset,snapshot};
 }

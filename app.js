@@ -103,7 +103,7 @@ function render(){const all=routes(), order=result?.order??all.map((_,i)=>i);
  ui.add.disabled=data.stops.length>=40;ui.clear.disabled=!data.stops.length;
  ui.loop.checked=data.loop;ui.status.textContent=msg+(storeError?' Los cambios no se guardarán al cerrar.':'');ui.status.classList.toggle('error',problem);
  const dr=node('div','depot-row'), dlabel=node('div','label'), dtitle=node('button','place',data.depot.name);dtitle.type='button';dtitle.addEventListener('click',()=>select('depot'));dlabel.append(dtitle,node('small','sub','Punto de salida · Linares, Jaén'));dr.append(node('span','dot start','S'),dlabel,iconBtn('edit','Editar punto de salida',()=>openEditor('depot')));ui.depot.replaceChildren(dr);
- const scroll=ui.stops.scrollTop;ui.stops.replaceChildren(...order.slice(1).map((i,j)=>row(all[i],j+1,result?.legs[j])));if(result&&data.loop)ui.stops.append(row(data.depot,0,result.legs.at(-1),true));if(!data.stops.length)ui.stops.append(node('li','empty','No hay paradas. Añade una dirección o carga el ejemplo.'));ui.stops.scrollTop=scroll;draw();copilot.sync();
+ const scroll=ui.stops.scrollTop;ui.stops.replaceChildren(...order.slice(1).map((i,j)=>row(all[i],j+1,result?.legs[j])));if(result&&data.loop)ui.stops.append(row(data.depot,0,result.legs.at(-1),true));if(!data.stops.length)ui.stops.append(node('li','empty','No hay paradas. Añade una dirección o carga el ejemplo.'));ui.stops.scrollTop=scroll;draw();copilot.sync();central.refresh();
 }
 let worker;
 function persist(){try{localStorage.setItem(key,JSON.stringify(data));}catch{storeError=true;}}
@@ -202,9 +202,10 @@ function addDetail(label,value,wide=false){const item=node('div',wide?'wide':'')
 function proofScreen(p,signed){
  currentProof=p;$('proof-title').textContent=signed?'Albarán firmado':'Firmar albarán';$('proof-state').textContent=signed?'✓ ENTREGA REGISTRADA':'PENDIENTE DE FIRMA';$('proof-state').classList.toggle('done',signed);
  $('proof-details').replaceChildren();addDetail('Número de paquete',p.parcel);addDetail('Destinatario',p.recipient);addDetail('Dirección de entrega',address(p),true);addDetail('Teléfono de contacto',p.phone+(p.demo&&p.phone.includes('XX')?' (demo)':''));
- if(signed)addDetail('Fecha y hora · peninsular',proofDate.format(new Date(p.at)));
  $('signature-editor').hidden=signed;$('signature-receipt').hidden=!signed;
- if(signed)$('signed-image').src=p.image;else{$('signed-image').removeAttribute('src');erase();}
+ const stamped=$('proof-signed-at');
+ if(signed){stamped.dateTime=p.at;stamped.textContent=proofDate.format(new Date(p.at));$('signed-image').src=p.image;}
+ else{stamped.removeAttribute('datetime');stamped.textContent='';$('signed-image').removeAttribute('src');erase();}
 }
 function openProof(p,signed,fromList=false,trigger=null){fromHistory=fromList;restoreProofTrigger=trigger;restoreFocusId=fromList?null:p.id;proofScreen(p,signed);proofDialog.showModal();}
 function buttons(){ $('signature-clear').disabled=!hasInk;$('proof-save').disabled=!hasStroke||activePointer!==null; }
@@ -237,4 +238,5 @@ const copilot=createCopilot({
  getProof, complete,
  arrive(p,button){const signed=getProof(p.id);if(signed)openProof(signed,true,false,button);else if(complete(p))openProof(p,false,false,button);else openEditor(p.id,true);}
 });
+const central=setupCentral(copilot.snapshot);
 render();if(data.stops.length)calculate();else{msg='Añade una dirección para calcular la ruta.';render();fitRoute();}

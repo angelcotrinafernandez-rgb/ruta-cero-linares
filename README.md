@@ -1,6 +1,6 @@
 # Ruta Cero: demo de planificación de reparto
 
-Abre la web y calcula una ruta de Linares (Jaén). La demo carga 20 portales de un callejero oficial, elegidos al azar en 20 calles diferentes. No son datos de clientes. No hace falta cuenta, clave de API ni servicio de cálculo externo. Los cambios se guardan en el navegador y no se transmiten. Los enlaces de navegación abren Google Maps y comparten las coordenadas del tramo elegido.
+Abre la web y calcula una ruta de Linares (Jaén). La demo carga 20 portales de un callejero oficial, elegidos al azar en 20 calles diferentes. No son datos de clientes. No hace falta cuenta, clave de API ni servicio de cálculo externo. Los cambios se guardan en el navegador y no se transmiten. Los enlaces de navegación abren Google Maps y comparten las coordenadas del tramo o del destino elegido.
 
 ## Cómo calcula
 
@@ -25,8 +25,14 @@ En el destino, pulsa **Firmar albarán**, traza la firma con el dedo o el ratón
 
 ## Modo copiloto
 
-Tras calcular la ruta, abre **Modo copiloto** y pulsa **Iniciar guía por voz**. Sigue el orden del plan y lee la dirección (incluido piso/puerta), destinatario y número de paquete de cada parada. **Repetir indicación** vuelve a leerla, **He llegado** abre el albarán de esa entrega y **Siguiente** avanza. Si faltan datos, primero se abre la ficha para completarlos. Avanzar no marca la entrega como firmada: al terminar, el resumen muestra cuántos albaranes se guardaron y permite volver a las pendientes. Puedes cerrar la guía y retomarla en la misma pestaña; los albaranes se guardan aparte como antes.
+Tras calcular la ruta, abre **Modo copiloto** y pulsa **Iniciar guía por voz**. Sigue el orden del plan y lee la dirección (incluido piso/puerta), destinatario y número de paquete de cada parada. **Repetir indicación** vuelve a leerla, **Cómo llegar** abre Google Maps con el punto exacto de la parada y **Siguiente** avanza. Maps se abre por separado: vuelve a la pestaña del copiloto y pulsa **He llegado** para abrir el albarán de esa entrega. Si faltan datos, primero se abre la ficha para completarlos. Avanzar no marca la entrega como firmada: al terminar, el resumen muestra cuántos albaranes se guardaron y permite volver a las pendientes. Puedes cerrar la guía y retomarla en la misma pestaña; los albaranes se guardan aparte como antes.
 
 Las horas previstas parten del momento en que inicias la guía y suman los tiempos de conducción calculados más los minutos previstos por cada entrega anterior (3 por defecto, ajustables antes de empezar). La guía compara el reloj del dispositivo con el plan al iniciar, avanzar o repetir y registra la hora cuando pulsas **He llegado**. No mide el tráfico ni la posición del vehículo; el resultado es orientativo.
 
-La voz usa exclusivamente la síntesis local en español del dispositivo, sin servicio de voz externo ni coste. Si no está disponible, sigue la indicación escrita o instala una voz española local desde los ajustes del dispositivo. No hay geolocalización, detección automática de llegada ni instrucciones de giro a giro. Usa los botones solo con el vehículo parado.
+La voz usa exclusivamente la síntesis local en español del dispositivo, sin servicio de voz externo ni coste. Si no está disponible, sigue la indicación escrita o instala una voz española local desde los ajustes del dispositivo. El copiloto no pide ubicación ni detecta automáticamente la llegada. Google Maps puede usar tu ubicación para guiarte o mostrar una vista previa de la ruta, según el dispositivo y sus permisos. Usa los botones solo con el vehículo parado.
+
+## Panel central de demostración
+
+El **Panel central** muestra una flota de tres repartidores ficticios. **Simular avance** alterna llegada, firma y salida de una parada y actualiza el resumen. Debajo se ve la ruta de esta pestaña: iniciar el copiloto, registrar una llegada y firmar cambia su ficha. La fecha y hora de firma se conservan en el albarán y en su impresión/PDF, en hora peninsular.
+
+El panel no rastrea a nadie ni recibe datos de otros móviles. Un despliegue real con reparto y central requeriría un servicio conectado (por ejemplo, Firebase), autenticación y permisos por rol.
