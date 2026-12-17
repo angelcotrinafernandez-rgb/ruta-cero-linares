@@ -10,3 +10,53 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}@media(max-width:370px)
 .sample-options{display:grid;gap:8px;margin-top:12px}.sample-options .btn{display:grid;justify-items:start;gap:4px;padding:10px 12px;white-space:normal;text-align:left}.sample-options small{font-size:12px;font-weight:500;color:#4e6156}.map-popup .popup-actions{margin-top:6px}.map-popup .action-sign{min-height:36px;background:#e9f4dc;border-color:#b9cba9}
 
 @page{margin:15mm}
+
+/* Voice guide */
+#copilot-open svg{height:18px;width:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#copilot{padding:0;max-width:min(580px,calc(100% - 24px));max-height:calc(100dvh - 24px);overscroll-behavior:contain;border-color:#244635;border-radius:20px;background:#f5f8f0}
+.copilot-head{display:flex;align-items:center;gap:12px;padding:19px 20px;background:#132f24;color:#fff}
+.copilot-head h2{font-size:clamp(22px,5vw,29px);letter-spacing:-.045em;margin:2px 0 0;line-height:1}
+.copilot-mark{width:42px;height:42px;flex:none;fill:#254c39}
+.copilot-mark path{fill:none;stroke:#cef489;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.copilot-kicker{margin:0;font-size:10px;line-height:1.3;font-weight:800;letter-spacing:.12em;color:#c9e4cc}
+#copilot-close{margin-left:auto;width:44px;height:44px;min-width:44px;background:#203f31;border-color:#4b6f58;color:#fff}
+#copilot-close:hover{background:#30523f}
+.copilot-body{padding:19px 20px 16px}
+.copilot-body h3{margin:0;font-size:clamp(22px,5vw,31px);line-height:1.13;letter-spacing:-.035em;overflow-wrap:anywhere}
+.copilot-body p:not(.copilot-note){color:#40584b;line-height:1.45}
+.copilot-body .btn{min-height:54px;font-size:15px;white-space:normal;text-align:center;padding:9px 10px}
+#copilot-start,#copilot-arrive,#copilot-review{width:100%}
+.copilot-note{font-size:12px;line-height:1.45;color:#4d6557;margin:10px 0 0}
+.copilot-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px}
+#copilot-position{font-size:12px;font-weight:850;letter-spacing:.09em;color:#225740}
+#copilot-state{font-size:11px;font-weight:750;background:#e7ede3;border-radius:100px;padding:5px 9px;color:#365342;text-align:center}
+#copilot-state[data-state='signed']{color:#144a32;background:#d8eed9}
+#copilot-state[data-state='missing']{color:#73400f;background:#f8e9cc}
+#copilot-progress{display:block;appearance:none;width:100%;height:6px;border:0;border-radius:10px;background:#dce8d9;color:#3a845a;overflow:hidden}
+#copilot-progress::-webkit-progress-bar{background:#dce8d9}
+#copilot-progress::-webkit-progress-value{background:#3a845a;border-radius:10px}
+#copilot-progress::-moz-progress-bar{background:#3a845a;border-radius:10px}
+.copilot-card{margin:12px 0;padding:15px 14px 12px;background:#fff;border:1px solid #d7e4d8;border-radius:13px}
+.copilot-card h3{margin-top:4px}
+.copilot-label,.copilot-card dt{font-size:10px;letter-spacing:.1em;font-weight:800;color:#466453}
+#copilot-unit{margin:5px 0 0;font-size:14px;overflow-wrap:anywhere}
+.copilot-card dl{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:10px;margin:12px 0 0;padding-top:10px;border-top:1px solid #e4ebe2}
+.copilot-card dd{margin:4px 0 0;font-size:15px;font-weight:750;line-height:1.2;overflow-wrap:anywhere}
+#copilot-parcel{font-variant-numeric:tabular-nums}
+.copilot-nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.copilot-bottom{min-height:43px;display:flex;align-items:baseline;flex-wrap:wrap;column-gap:12px}
+.copilot-back{background:none;border:0;color:#285b43;padding:7px 3px;min-height:44px;font-size:13px;font-weight:750;text-align:left}
+.copilot-back:not(:disabled):hover{text-decoration:underline}
+#copilot-speech{margin:0}
+#copilot-finish .btn{margin-top:12px}
+@media(max-width:420px){.copilot-head{padding:14px;gap:9px}.copilot-body{padding:14px}.copilot-mark{width:34px;height:34px}.copilot-kicker{font-size:9px}#copilot-open svg{width:14px;height:14px}#copilot-open{gap:5px}}
+#copilot-open{min-height:44px}
+#copilot-service-label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;font-weight:740;font-size:14px;color:#335347}
+#copilot-service{width:5rem;min-height:44px;padding:5px 8px;background:#fff;border:1px solid #aebfb0;border-radius:8px;color:var(--ink);font-weight:750;text-align:center}
+.copilot-time{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding:9px 12px;background:#e8efe2;border-radius:9px;font-variant-numeric:tabular-nums}
+.copilot-time strong,.copilot-time small{display:block}
+#copilot-eta{font-size:22px;line-height:1.2;color:#163e2f}
+.copilot-pace{text-align:right;line-height:1.25;color:#164c34}
+.copilot-pace strong{font-size:14px}
+.copilot-pace strong[data-late='true']{color:#83361f}
+.copilot-pace small{font-size:11px;color:#41594b;margin-top:3px}

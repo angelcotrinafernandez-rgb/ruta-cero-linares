@@ -20,7 +20,7 @@ let proofs=[],readProofsError=false;
 function loadProofs(){try{const raw=JSON.parse(localStorage.getItem(proofKey)||'[]');if(!Array.isArray(raw))throw Error();proofs=raw.filter(p=>p&&typeof p.id==='string'&&typeof p.name==='string'&&typeof p.parcel==='string'&&Number.isFinite(Date.parse(p.at))&&typeof p.image==='string'&&p.image.length<=150000&&/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(p.image));readProofsError=raw.length!==proofs.length;}catch{readProofsError=true;}}
 loadProofs();
 const getProof=id=>proofs.find(p=>p.id===id);
-let restoreFocusId=null;
+let restoreFocusId=null, restoreProofTrigger=null;
 const coords=x=>[x.lat,x.lon];
 const valid=x=>x&&typeof x.id==='string'&&typeof x.name==='string'&&Number.isFinite(x.lat)&&Number.isFinite(x.lon)&&x.lat>38.068&&x.lat<38.117&&x.lon>-3.665&&x.lon<-3.601;
 let data=original(), result=null, selected=null, working=false, msg='', problem=false, editTarget=null, choice=null, pinning=false, ticket=0, storeError=false;
@@ -103,11 +103,11 @@ function render(){const all=routes(), order=result?.order??all.map((_,i)=>i);
  ui.add.disabled=data.stops.length>=40;ui.clear.disabled=!data.stops.length;
  ui.loop.checked=data.loop;ui.status.textContent=msg+(storeError?' Los cambios no se guardarán al cerrar.':'');ui.status.classList.toggle('error',problem);
  const dr=node('div','depot-row'), dlabel=node('div','label'), dtitle=node('button','place',data.depot.name);dtitle.type='button';dtitle.addEventListener('click',()=>select('depot'));dlabel.append(dtitle,node('small','sub','Punto de salida · Linares, Jaén'));dr.append(node('span','dot start','S'),dlabel,iconBtn('edit','Editar punto de salida',()=>openEditor('depot')));ui.depot.replaceChildren(dr);
- const scroll=ui.stops.scrollTop;ui.stops.replaceChildren(...order.slice(1).map((i,j)=>row(all[i],j+1,result?.legs[j])));if(result&&data.loop)ui.stops.append(row(data.depot,0,result.legs.at(-1),true));if(!data.stops.length)ui.stops.append(node('li','empty','No hay paradas. Añade una dirección o carga el ejemplo.'));ui.stops.scrollTop=scroll;draw();
+ const scroll=ui.stops.scrollTop;ui.stops.replaceChildren(...order.slice(1).map((i,j)=>row(all[i],j+1,result?.legs[j])));if(result&&data.loop)ui.stops.append(row(data.depot,0,result.legs.at(-1),true));if(!data.stops.length)ui.stops.append(node('li','empty','No hay paradas. Añade una dirección o carga el ejemplo.'));ui.stops.scrollTop=scroll;draw();copilot.sync();
 }
 let worker;
 function persist(){try{localStorage.setItem(key,JSON.stringify(data));}catch{storeError=true;}}
-function changed(text){ticket++;working=false;result=null;selected=null;msg=text;problem=false;persist();render();}
+function changed(text){copilot.reset();ticket++;working=false;result=null;selected=null;msg=text;problem=false;persist();render();}
 function calculate(){if(!data.stops.length||working)return;
  msg='Calculando tiempos por carretera y orden de paradas…';problem=false;working=true;render();const id=++ticket;
  try{if(!worker){worker=new Worker('engine.js');worker.onmessage=({data:d})=>{if(d.ticket!==ticket)return;working=false;if(d.error){problem=true;msg=d.error;result=null;}else{result=d.result;msg='Ruta calculada. Pulsa una parada para verla o abre su tramo en Google Maps.';}render();if(result)fitRoute();};worker.onerror=()=>{working=false;result=null;problem=true;msg='No se pudo cargar el cálculo. Vuelve a intentarlo.';worker.terminate();worker=undefined;render();};}worker.postMessage({points:routes(),loop:data.loop,ticket:id});}catch{working=false;problem=true;msg='El navegador no pudo iniciar el cálculo. Abre la demo desde su enlace web.';render();}
@@ -129,13 +129,16 @@ ui.pin.addEventListener('click',()=>{pinning=true;ui.editor.close();ui['pin-bann
 ui['pin-cancel'].addEventListener('click',()=>{unpin();ui.editor.showModal();ui.search.focus();});
 map.on('click',e=>markPin([e.latlng.lat,e.latlng.lng]));
 ui['edit-form'].addEventListener('submit',e=>{e.preventDefault();const error=ui['edit-error'];if(!choice){error.textContent='Elige una dirección de la lista o marca el punto en el mapa.';return;}const {kind,...p}=choice;if(!valid(p)){error.textContent='Ese punto queda fuera de la cobertura de la demo. Elige una dirección de Linares.';return;}
+ let keepOrder=false;
  if(editTarget==='depot'){if(data.stops.some(x=>same(x,p))){error.textContent='Ya hay una entrega en este punto de salida.';return;}data.depot=p;}
  else{const previous=data.stops.find(x=>x.id===editTarget);const meta={recipient:clean(fields.recipient.value),unit:clean(fields.unit.value,60),phone:clean(fields.phone.value,28),parcel:clean(fields.parcel.value,50),demo:previous?.demo===true};
   if(!meta.recipient||!meta.unit||!meta.parcel){error.textContent='Completa nombre, piso/puerta y número de paquete.';return;}
   if(!phoneOkay(meta.phone,meta.demo)){error.textContent='Introduce un teléfono válido, con o sin prefijo internacional.';fields.phone.focus();return;}
   if(data.stops.some(x=>x.id!==editTarget&&x.parcel?.toLowerCase()===meta.parcel.toLowerCase())){error.textContent='Ya hay otra entrega con ese número de paquete en la ruta.';fields.parcel.focus();return;}
-  if(editTarget){if(getProof(editTarget)){error.textContent='Esta entrega ya está firmada.';return;}data.stops=data.stops.map(x=>x.id===editTarget?{...p,...meta}:x);}else if(data.stops.length<40)data.stops.push({...p,...meta});
- }ui.editor.close();changed(editTarget==='depot'?'Punto de salida guardado.':'Entrega guardada. Calcula de nuevo para actualizar la ruta.');fitRoute();});
+  if(editTarget){keepOrder=Boolean(result&&previous&&previous.name===p.name&&previous.lat===p.lat&&previous.lon===p.lon);if(getProof(editTarget)){error.textContent='Esta entrega ya está firmada.';return;}data.stops=data.stops.map(x=>x.id===editTarget?{...p,...meta}:x);}else if(data.stops.length<40)data.stops.push({...p,...meta});
+ }ui.editor.close();
+ if(keepOrder){persist();msg='Datos de entrega guardados.';problem=false;render();return;}
+ changed(editTarget==='depot'?'Punto de salida guardado.':'Entrega guardada. Calcula de nuevo para actualizar la ruta.');fitRoute();});
 ui.search.addEventListener('input',suggest);ui.close.addEventListener('click',()=>ui.editor.close()); ui.add.addEventListener('click',()=>openEditor(null));
 ui.loop.addEventListener('change',()=>{data.loop=ui.loop.checked;changed('Opción de regreso actualizada. Calcula de nuevo para actualizar la ruta.');});
 const samples=$('sample-editor');
@@ -203,7 +206,7 @@ function proofScreen(p,signed){
  $('signature-editor').hidden=signed;$('signature-receipt').hidden=!signed;
  if(signed)$('signed-image').src=p.image;else{$('signed-image').removeAttribute('src');erase();}
 }
-function openProof(p,signed,fromList=false){fromHistory=fromList;restoreFocusId=fromList?null:p.id;proofScreen(p,signed);proofDialog.showModal();}
+function openProof(p,signed,fromList=false,trigger=null){fromHistory=fromList;restoreProofTrigger=trigger;restoreFocusId=fromList?null:p.id;proofScreen(p,signed);proofDialog.showModal();}
 function buttons(){ $('signature-clear').disabled=!hasInk;$('proof-save').disabled=!hasStroke||activePointer!==null; }
 function erase(){if(ink)ink.clearRect(0,0,canvas.width,canvas.height);activePointer=null;lastPoint=null;origin=null;hasStroke=false;hasInk=false;buttons();$('proof-error').textContent='';}
 function position(e){const r=canvas.getBoundingClientRect();return [Math.max(0,Math.min(canvas.width,(e.clientX-r.left-canvas.clientLeft)/canvas.clientWidth*canvas.width)),Math.max(0,Math.min(canvas.height,(e.clientY-r.top-canvas.clientTop)/canvas.clientHeight*canvas.height))];}
@@ -220,10 +223,18 @@ $('proof-save').addEventListener('click',()=>{const p=currentProof;if(!p||!hasSt
  }catch{$('proof-error').textContent='No se pudo guardar el albarán en este navegador. No se ha registrado la entrega.';}
 });
 $('proof-close').addEventListener('click',()=>proofDialog.close());
-proofDialog.addEventListener('close',()=>{if(proofDialog.open)return;currentProof=null;erase();const returnList=fromHistory, focus=restoreFocusId;fromHistory=false;restoreFocusId=null;if(returnList)openHistory();else if(focus)[...ui.stops.children].find(li=>li.dataset.id===focus)?.querySelector('.action-sign')?.focus({preventScroll:true});});
+proofDialog.addEventListener('close',()=>{if(proofDialog.open)return;currentProof=null;erase();const returnList=fromHistory, focus=restoreFocusId, trigger=restoreProofTrigger;fromHistory=false;restoreFocusId=null;restoreProofTrigger=null;if(returnList)openHistory();else if(trigger?.isConnected&&trigger.closest('dialog')?.open)trigger.focus({preventScroll:true});else if(focus)[...ui.stops.children].find(li=>li.dataset.id===focus)?.querySelector('.action-sign')?.focus({preventScroll:true});});
 $('proof-print').addEventListener('click',()=>{document.body.classList.add('print-proof');try{window.print();}finally{document.body.classList.remove('print-proof');}});
 function renderHistory(){const list=$('history-list');list.replaceChildren();if(readProofsError)list.append(node('li','unavailable','Parte del historial no se pudo leer en este navegador.'));if(!proofs.length&&!readProofsError)list.append(node('li','unavailable','Aún no hay albaranes firmados. Abre una entrega para registrar el primero.'));for(const p of proofs){const li=node('li'), btn=node('button','');btn.type='button';btn.append(node('strong','',p.parcel+' · '+p.recipient),node('small','',proofDate.format(new Date(p.at))),node('small','',address(p)));btn.addEventListener('click',()=>{historyDialog.close();openProof(p,true,true);});li.append(btn);list.append(li);}}
 function openHistory(){renderHistory();historyDialog.showModal();}
 $('history').addEventListener('click',openHistory);$('history-close').addEventListener('click',()=>historyDialog.close());
 window.addEventListener('storage',e=>{if(e.key===proofKey||e.key===null){loadProofs();render();if(historyDialog.open)renderHistory();}});
+const copilot=createCopilot({
+ getRoute:()=>!working&&result?result.order.slice(1).map(i=>routes()[i]):[],
+ getReturn:()=>data.loop,
+ getLegSeconds:i=>result?.legs[i]?.sec,
+ saveRoute:persist,
+ getProof, complete,
+ arrive(p,button){const signed=getProof(p.id);if(signed)openProof(signed,true,false,button);else if(complete(p))openProof(p,false,false,button);else openEditor(p.id,true);}
+});
 render();if(data.stops.length)calculate();else{msg='Añade una dirección para calcular la ruta.';render();fitRoute();}
