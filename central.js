@@ -181,7 +181,7 @@ function setupCentral({snapshot,readDeliverySheet,portalMatches,normalize,street
  });
  byId('summary-open').addEventListener('click',()=>{const summary=byId('day-summary');summary.hidden=!summary.hidden;byId('summary-open').setAttribute('aria-expanded',String(!summary.hidden));if(!summary.hidden)renderSummary();});
  mapFilter.addEventListener('change',applyMapFilter);
- byId('open').addEventListener('click',()=>{render();dialog.showModal();requestAnimationFrame(()=>{initDriverMap();driverMap.invalidateSize();applyMapFilter();});});
+ byId('open').addEventListener('click',()=>{render();dialog.showModal();parcelOps.paint();requestAnimationFrame(()=>{initDriverMap();driverMap.invalidateSize();applyMapFilter();});});
  byId('close').addEventListener('click',()=>dialog.close());
  return {refresh(){if(dialog.open)render();}};
 }
