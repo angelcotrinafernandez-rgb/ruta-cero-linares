@@ -1,6 +1,6 @@
 'use strict';
 
-function createCopilot({getRoute,getReturn,getLegSeconds,saveRoute,getProof,complete,arrive}) {
+function createCopilot({getRoute,getReturn,getLegSeconds,saveRoute,getProof,complete,phoneControl,makeNode,arrive}) {
  const panel=document.getElementById('copilot');
  const el=id=>document.getElementById('copilot-'+id);
  const start=el('start'), launch=el('open'), arrival=el('arrive');
@@ -51,7 +51,7 @@ function createCopilot({getRoute,getReturn,getLegSeconds,saveRoute,getProof,comp
   if(!supported){el('speech').textContent='Este navegador no admite la voz. Sigue las indicaciones en pantalla.';return;}
   const currentVoice=voice();if(!currentVoice){el('speech').textContent=noVoice;return;}
   const parcel=p.parcel?.replace(/[\p{L}\d]/gu,'$& ').replace(/[-_/]+/g,',').trim();
-  const text=`${timing} Parada ${index+1} de ${route.length}. ${p.name}${p.unit?`, ${p.unit}`:''}, Linares. ${p.recipient?`Destinatario: ${p.recipient}.`:'Falta el destinatario.'} ${parcel?`Paquete: ${parcel}.`:'Falta el número de paquete.'} ${getProof(p.id)?'Albarán ya firmado.':''}`;
+  const text=`${timing} Parada ${index+1} de ${route.length}. ${p.name}${p.unit?`, ${p.unit}`:''}, Linares. ${p.recipient?`Destinatario: ${p.recipient}.`:'Falta el destinatario.'} ${p.phone?`Teléfono de contacto: ${p.phone}.`:''} ${parcel?`Paquete: ${parcel}.`:'Falta el número de paquete.'} ${getProof(p.id)?'Albarán ya firmado.':''}`;
   const say=new SpeechSynthesisUtterance(text);
   say.lang=currentVoice.lang;say.voice=currentVoice;say.rate=.92;
   utterance=say;
@@ -83,7 +83,7 @@ function createCopilot({getRoute,getReturn,getLegSeconds,saveRoute,getProof,comp
   const directions=new URL('https://www.google.com/maps/dir/');
   directions.search=new URLSearchParams({api:'1',destination:`${p.lat},${p.lon}`,travelmode:'driving',dir_action:'navigate'});
   el('maps').href=directions.href;
-  el('recipient').textContent=p.recipient||'Sin indicar';el('parcel').textContent=p.parcel||'Sin indicar';
+  el('recipient').textContent=p.recipient||'Sin indicar';el('parcel').textContent=p.parcel||'Sin indicar';const phone=el('phone');phone.replaceChildren();if(p.phone){phone.append(makeNode('span','phone-number',p.phone),' ',phoneControl(p));}else phone.textContent='Sin indicar';
   arrival.textContent=signed?'He llegado · Ver albarán':missing?'He llegado · Completar datos':'He llegado · Firmar albarán';
   el('next').replaceChildren(index+1<route.length?'Siguiente →':'Ver resumen →');
   schedule();
