@@ -149,18 +149,11 @@ ui.clear.addEventListener('click',()=>{data.stops=[];ui.clear.closest('details')
 ui.optimize.addEventListener('click',calculate);ui.fit.addEventListener('click',fitRoute);
 const byAddr=new Map();
 for(const [p,long,short] of addr)for(const k of new Set([long,short])){if(!byAddr.has(k))byAddr.set(k,[]);byAddr.get(k).push(p);}
-const importing=$('import-editor'), fileInput=$('import-file'), reportImport=$('import-status'), importReview=$('import-review'), importApply=$('import-apply');
-let queued=[],importTicket=0;
-function clearImport(){++importTicket;queued=[];importReview.replaceChildren();importApply.disabled=true;reportImport.textContent='';fileInput.value='';}
-$('import').addEventListener('click',()=>{clearImport();importing.showModal();});
-$('import-close').addEventListener('click',()=>importing.close());
-importing.addEventListener('close',clearImport);
-fileInput.addEventListener('change',async()=>{const f=fileInput.files[0], t=++importTicket; queued=[];importReview.replaceChildren();importApply.disabled=true;reportImport.textContent='';if(!f)return;
- try{
+function portalMatches(name){const k=normalize(name).replace(/\s+(?:23700\s+)?linares(?:\s+jaen)?$/,'').replace(/^av /,'avenida ');return byAddr.get(k)||[];}
+async function readDeliverySheet(f){
   if(f.size>750000)throw Error('El archivo supera 750 KB. Reduce el número de filas y vuelve a intentarlo.');
   if(!/\.(xlsx|csv)$/i.test(f.name))throw Error('Usa un archivo .xlsx o .csv.');
-  reportImport.textContent='Revisando las direcciones…';
-  const bytes=new Uint8Array(await f.arrayBuffer());if(t!==importTicket)return;
+  const bytes=new Uint8Array(await f.arrayBuffer());
   if(/\.xlsx$/i.test(f.name)){
     // A small preview only. Refuse oversized ZIP directories before parsing.
     const view=new DataView(bytes.buffer);let end=-1;
@@ -177,7 +170,18 @@ fileInput.addEventListener('change',async()=>{const f=fileInput.files[0], t=++im
   let payload=bytes, type='array';
   if(/\.csv$/i.test(f.name)){type='string';try{payload=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{payload=new TextDecoder('windows-1252').decode(bytes);}}
   const wb=XLSX.read(payload,{type,sheets:0,sheetRows:102,cellHTML:false,cellFormula:false,raw:true});
-  const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',raw:false,blankrows:false});
+  return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',raw:false,blankrows:false});
+}
+const importing=$('import-editor'), fileInput=$('import-file'), reportImport=$('import-status'), importReview=$('import-review'), importApply=$('import-apply');
+let queued=[],importTicket=0;
+function clearImport(){++importTicket;queued=[];importReview.replaceChildren();importApply.disabled=true;reportImport.textContent='';fileInput.value='';}
+$('import').addEventListener('click',()=>{clearImport();importing.showModal();});
+$('import-close').addEventListener('click',()=>importing.close());
+importing.addEventListener('close',clearImport);
+fileInput.addEventListener('change',async()=>{const f=fileInput.files[0], t=++importTicket; queued=[];importReview.replaceChildren();importApply.disabled=true;reportImport.textContent='';if(!f)return;
+ try{
+  reportImport.textContent='Revisando las direcciones…';
+  const rows=await readDeliverySheet(f);if(t!==importTicket)return;
   if(!rows.length)throw Error('El archivo no tiene direcciones.');
   const head=rows[0].map(x=>normalize(String(x))), single=head.findIndex(x=>x==='direccion'||x==='direccion completa'||x==='address'), street=head.findIndex(x=>x==='calle'||x==='via'), num=head.findIndex(x=>['numero','portal','num','n'].includes(x));
   if(single<0&&(street<0||num<0))throw Error('La primera fila debe tener «Dirección» o las columnas «Calle» y «Número».');
@@ -185,8 +189,7 @@ fileInput.addEventListener('change',async()=>{const f=fileInput.files[0], t=++im
   const incoming=rows.slice(1);if(incoming.length>100)throw Error('Importa hasta 100 filas por archivo; el plan admite 40 paradas.');
   let noMatch=0,dups=0,overflow=0,partial=0;const pending=[];
   for(const row of incoming){const name=String(single>=0?row[single]??'':(row[street]??'')+' '+(row[num]??'')).trim();if(!name)continue;
-    const k=normalize(name).replace(/\s+(?:23700\s+)?linares(?:\s+jaen)?$/,'').replace(/^av /,'avenida ');
-    const hits=byAddr.get(k)||[];
+    const hits=portalMatches(name);
     let label='';if(hits.length!==1){noMatch++;label='Sin coincidencia exacta';}
     else{const cell=(col,max)=>clean(String(row[col]??''),max);const unit=[cell(columns.unit,60),cell(columns.door,30)].filter(Boolean).join(' ').slice(0,60);const supplied=cell(columns.parcel,50);const p={...point(hits[0],uid()),recipient:cell(columns.recipient,90),unit,phone:cell(columns.phone,28),parcel:supplied||nextParcel()};if([...data.stops,...pending].some(x=>x.parcel?.toLowerCase()===p.parcel.toLowerCase()||!supplied&&same(x,p)&&clean(x.unit,60).toLowerCase()===p.unit.toLowerCase())){dups++;label='Duplicada';}else if(data.stops.length+pending.length>=40){overflow++;label='Fuera del límite de 40';}else{pending.push(p);if(!complete(p))partial++;}}
     if(label)importReview.append(node('li','',label+': '+name.slice(0,130)));
@@ -238,5 +241,5 @@ const copilot=createCopilot({
  getProof, complete,
  arrive(p,button){const signed=getProof(p.id);if(signed)openProof(signed,true,false,button);else if(complete(p))openProof(p,false,false,button);else openEditor(p.id,true);}
 });
-const central=setupCentral(copilot.snapshot);
+const central=setupCentral({snapshot:copilot.snapshot,readDeliverySheet,portalMatches,normalize,streetCatalog:new Set(PORTALS.a.map(p=>normalize(centralStreet(p[0]))))});
 render();if(data.stops.length)calculate();else{msg='Añade una dirección para calcular la ruta.';render();fitRoute();}
