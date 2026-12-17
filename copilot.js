@@ -1,6 +1,6 @@
 'use strict';
 
-function createCopilot({getRoute,getReturn,getLegSeconds,saveRoute,getProof,complete,phoneControl,makeNode,arrive}) {
+function createCopilot({getRoute,getReturn,getLegSeconds,saveRoute,getProof,getFailure,complete,phoneControl,makeNode,arrive}) {
  const panel=document.getElementById('copilot');
  const el=id=>document.getElementById('copilot-'+id);
  const start=el('start'), launch=el('open'), arrival=el('arrive');
@@ -51,7 +51,7 @@ function createCopilot({getRoute,getReturn,getLegSeconds,saveRoute,getProof,comp
   if(!supported){el('speech').textContent='Este navegador no admite la voz. Sigue las indicaciones en pantalla.';return;}
   const currentVoice=voice();if(!currentVoice){el('speech').textContent=noVoice;return;}
   const parcel=p.parcel?.replace(/[\p{L}\d]/gu,'$& ').replace(/[-_/]+/g,',').trim();
-  const text=`${timing} Parada ${index+1} de ${route.length}. ${p.name}${p.unit?`, ${p.unit}`:''}, Linares. ${p.recipient?`Destinatario: ${p.recipient}.`:'Falta el destinatario.'} ${p.phone?`Teléfono de contacto: ${p.phone}.`:''} ${parcel?`Paquete: ${parcel}.`:'Falta el número de paquete.'} ${getProof(p.id)?'Albarán ya firmado.':''}`;
+  const text=`${timing} Parada ${index+1} de ${route.length}. ${p.name}${p.unit?`, ${p.unit}`:''}, Linares. ${p.recipient?`Destinatario: ${p.recipient}.`:'Falta el destinatario.'} ${p.phone?`Teléfono de contacto: ${p.phone}.`:''} ${parcel?`Paquete: ${parcel}.`:'Falta el número de paquete.'} ${getProof(p.id)?'Albarán ya firmado.':getFailure(p)?`No entregada. ${getFailure(p).reason}.`:''}`;
   const say=new SpeechSynthesisUtterance(text);
   say.lang=currentVoice.lang;say.voice=currentVoice;say.rate=.92;
   utterance=say;
@@ -67,16 +67,16 @@ function createCopilot({getRoute,getReturn,getLegSeconds,saveRoute,getProof,comp
   const p=route[index], end=index>=route.length;
   el('intro').hidden=index>=0;el('route').hidden=!p;el('finish').hidden=!end;
   if(end){
-   const pending=route.filter(stop=>!getProof(stop.id)).length, signed=route.length-pending;
-   el('summary').textContent=`${signed} de ${route.length} entregas con albarán firmado. ${pending===0?'No hay entregas pendientes.':pending===1?'Queda 1 entrega pendiente.':`Quedan ${pending} entregas pendientes.`}`;
+   const signed=route.filter(stop=>getProof(stop.id)).length, failed=route.filter(stop=>getFailure(stop)).length, pending=route.length-signed-failed;
+   el('summary').textContent=`${signed} de ${route.length} entregas con albarán firmado.${failed?` ${failed} no entregada${failed===1?'':'s'}.`:''} ${pending===0?'No hay entregas pendientes.':pending===1?'Queda 1 entrega pendiente.':`Quedan ${pending} entregas pendientes.`}`;
    el('return').hidden=!getReturn();el('review').hidden=!pending;
    return;
   }
   if(!p)return;
-  const signed=Boolean(getProof(p.id)), missing=!signed&&!complete(p);
+  const signed=Boolean(getProof(p.id)), failed=getFailure(p), missing=!signed&&!complete(p);
   el('position').textContent=`PARADA ${String(index+1).padStart(2,'0')} / ${String(route.length).padStart(2,'0')}`;
-  el('state').textContent=signed?'✓ Firmado':missing?'Faltan datos':'Pendiente de firma';
-  el('state').dataset.state=signed?'signed':missing?'missing':'pending';
+  el('state').textContent=signed?'✓ Firmado':failed?'NO ENTREGADA · '+failed.reason:missing?'Faltan datos':'Pendiente de firma';
+  el('state').dataset.state=signed?'signed':failed?'failed':missing?'missing':'pending';
   el('progress').max=route.length;el('progress').value=index+1;
   el('address').textContent=p.name;el('unit').textContent=[p.unit,'Linares, Jaén'].filter(Boolean).join(' · ');
   // Usa el punto del portal o el pin manual. Maps puede tomar la ubicación actual como origen.
@@ -84,7 +84,7 @@ function createCopilot({getRoute,getReturn,getLegSeconds,saveRoute,getProof,comp
   directions.search=new URLSearchParams({api:'1',destination:`${p.lat},${p.lon}`,travelmode:'driving',dir_action:'navigate'});
   el('maps').href=directions.href;
   el('recipient').textContent=p.recipient||'Sin indicar';el('parcel').textContent=p.parcel||'Sin indicar';const phone=el('phone');phone.replaceChildren();if(p.phone){phone.append(makeNode('span','phone-number',p.phone),' ',phoneControl(p));}else phone.textContent='Sin indicar';
-  arrival.textContent=signed?'He llegado · Ver albarán':missing?'He llegado · Completar datos':'He llegado · Firmar albarán';
+  arrival.textContent=signed?'He llegado · Ver albarán':failed&&!failed.assigned?'Ver no entrega':missing?'He llegado · Completar datos':'He llegado · Firmar albarán';
   el('next').replaceChildren(index+1<route.length?'Siguiente →':'Ver resumen →');
   schedule();
   el('prev').disabled=index===0;el('repeat').disabled=!supported;
@@ -116,7 +116,7 @@ function createCopilot({getRoute,getReturn,getLegSeconds,saveRoute,getProof,comp
  el('repeat').addEventListener('click',speak);
  el('next').addEventListener('click',()=>{if(index<route.length)go(index+1);});
  el('prev').addEventListener('click',()=>{if(index>0)go(index-1);});
- el('review').addEventListener('click',()=>{const i=route.findIndex(p=>!getProof(p.id));if(i!==-1){go(i);arrival.focus();}});
+ el('review').addEventListener('click',()=>{const i=route.findIndex(p=>!getProof(p.id)&&!getFailure(p));if(i!==-1){go(i);arrival.focus();}});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSpeech();else if(panel.open)schedule();});
  if(supported)voice(); // Carga el catálogo de voces antes del primer gesto.
  function snapshot(){
