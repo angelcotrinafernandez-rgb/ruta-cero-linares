@@ -119,7 +119,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}@media(max-width:370px)
 .central-map-head select{min-height:40px;max-width:190px;border:1px solid #b8cbb8;border-radius:8px;padding:6px 8px;background:#fff;color:var(--ink);font:inherit;font-size:13px}
 .central-driver-map{width:100%;height:300px;border:1px solid #cbdcc8;border-radius:10px;background:#e7ebdf;overflow:hidden;isolation:isolate}
 .central-driver-icon{background:transparent;border:0}
-.central-driver-pin{display:flex;align-items:center;justify-content:center;min-width:92px;max-width:124px;min-height:28px;padding:4px 9px;border:2px solid #fff;border-radius:100px;background:var(--driver-color);box-shadow:0 2px 8px #142a2170;color:#fff;font-size:11px;font-weight:850;line-height:1.15;text-align:center;white-space:nowrap}
+.central-driver-marker{position:relative;display:block;width:18px;height:18px}.central-driver-dot{position:absolute;inset:0;border:3px solid #fff;border-radius:50%;background:var(--driver-color);box-shadow:0 2px 8px #142a2170}.central-driver-name{position:absolute;left:calc(9px + var(--label-x));top:calc(9px + var(--label-y));transform:translate(-50%,-100%);padding:4px 9px;border:2px solid #fff;border-radius:100px;background:var(--driver-color);box-shadow:0 2px 8px #142a2170;color:#fff;font-size:11px;font-weight:850;line-height:1.15;white-space:nowrap;pointer-events:none}
 .central-summary{margin:13px 0;padding:12px;border:1px solid #cbdcc8;border-radius:12px;background:#fff}
 .central-summary h3,.central-incidents h3{margin:2px 0 7px;font-size:19px}
 .central-summary-table{border-collapse:collapse;width:100%;font-size:12px}
