@@ -48,3 +48,9 @@ El panel central incluye la bandeja local de recogidas vencidas, entregas sin pr
 `remitente.html` permite al cliente ficticio solicitar una recogida con varios paquetes y consultar solo sus envíos de ejemplo. El QR se dibuja con `qrcode.js` (qr-code-generator 1.4.4, MIT, sin llamadas externas). El portal y central comparten los datos solo si usan el mismo navegador y origen. Entre dispositivos, la solicitud se descarga e importa como JSON. No se sincronizan estado, firmas ni entregas entre dispositivos. El filtro del portal es demostrativo: no hay autenticación. No se deben introducir datos reales.
 
 Rentabilidad y liquidación incluyen únicamente entregas de las dos empresas ficticias, con justificante, en el periodo indicado. Los importes son tarifas de muestra y la liquidación genera un CSV, no una factura fiscal. Se conserva el registro local de entregas ya liquidadas.
+
+### Resultado de no entrega e histórico local (v13)
+
+- Desde una parada o su albarán sin firmar, **No se pudo entregar** registra motivo, responsable y hora. El plan y el mapa indican **NO ENTREGADA**. Central conserva el resultado y el expediente incluye el intento, aunque luego se asigne otro. Asigna el reintento desde **Pendientes operativos** y vuelve a la parada para registrar el siguiente resultado.
+- Abre **Histórico** en el plan o en central. Se puede filtrar por semanas (lunes a domingo), meses o años, en hora peninsular; también por operación y referencia. Los justificantes de recogida y entrega se abren en el registro. Las solicitudes del portal del mismo navegador y las importadas aparecen en el historial.
+- Los ejemplos ficticios abarcan varias semanas, meses y dos años. Son de solo consulta y no afectan a los avisos ni a la liquidación. El histórico conserva también los albaranes locales anteriores. No sincroniza dispositivos ni guarda datos en servidores.
