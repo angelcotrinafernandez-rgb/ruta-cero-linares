@@ -1,0 +1,19 @@
+# Ruta Cero: demo de planificación de reparto
+
+Abre la web y calcula una ruta de Linares (Jaén). La demo carga 20 portales de un callejero oficial, elegidos al azar en 20 calles diferentes. No son datos de clientes. No hace falta cuenta, clave de API ni servicio de cálculo externo. Los cambios se guardan en el navegador y no se transmiten. Los enlaces de navegación abren Google Maps y comparten las coordenadas del tramo elegido.
+
+## Cómo calcula
+
+Usa la red viaria de OpenStreetMap en un recorte de Linares, con sentidos únicos, restricciones de giro con nodo intermedio y velocidades de referencia según la clase de vía y su límite cartografiado. Dijkstra encuentra los tramos, y Held–Karp calcula el orden que minimiza los tiempos estimados (hasta 20 paradas, con salida fija y regreso opcional). Entre 21 y 40 propone un orden mediante una heurística y lo distingue en pantalla. No incluye tráfico, aparcamiento, tiempos de entrega ni todas las restricciones posibles. Los trazos discontinuos señalan la conexión aproximada entre un portal y la vía. El navegador puede proponer un trayecto distinto con sus propios datos.
+
+## Datos y librerías
+
+- Red y mapa, recorte de OpenStreetMap del 17/12/2026: [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). El extracto derivado usado por la demo se distribuye en `map-data.js` bajo esa licencia.
+- Nombres y puntos de portales: [CartoCiudad (IGN/CNIG)](https://api-features.idee.es/collections/address), descarga del 17/12/2026 bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `address-data.js` contiene una selección local de campos, normalización visual y redondeo de coordenadas.
+- Leaflet 1.9.4, licencia BSD de dos cláusulas (véase `LEAFLET-LICENSE.txt`).
+
+## Servir el sitio en local
+
+Desde esta carpeta, ejecuta `python3 -m http.server 8080` y abre `http://localhost:8080`. No se necesita compilar ni instalar dependencias de la aplicación.
+
+Importación opcional y local de archivos XLSX o CSV mediante SheetJS CE 0.20.3, licencia Apache 2.0 (véase `SHEETJS-LICENSE.txt`). Se admite una hoja con la primera fila «Dirección» o las columnas «Calle» y «Número».
